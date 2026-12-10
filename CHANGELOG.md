@@ -25,6 +25,11 @@ First public release.
 - A wrong key passphrase is reported as such, not as a rejected key.
 - `.gitignore` blocks SSH keys and credentials from being committed.
 
+- Security: GitHub's official SSH host keys are built in and checked on every connection, so there is no "trust this host?" prompt and a fake server is refused.
+- Security: before each push, new commits are scanned for private keys, access tokens and key-named files (override with `--allow-secrets`).
+- Security: a key is never created without a passphrase unless `--no-passphrase` is given.
+- Nicknames: `gitprofile alias <username> <nickname>`, then `gitprofile push <nickname>`.
+
 ### Requirements and testing
 
 - Node.js 22.13 or newer, Git and OpenSSH.

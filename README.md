@@ -16,6 +16,14 @@ Each account you add gets its own SSH key, email and name. When you push, GitPro
 
 Your keys stay on your computer. GitProfile never stores passwords or tokens.
 
+## Security
+
+- **Checks it's really GitHub.** GitHub's official server keys are built in. If the server doesn't match, for example because someone on your network is intercepting the connection, GitProfile stops before sending anything.
+- **Never pushes as the wrong account.** Before each push it checks with GitHub which account the key belongs to.
+- **Blocks leaked secrets.** Before each push it scans the new commits for private keys and access tokens (GitHub, AWS, Slack), and for files named like keys, and stops if it finds any.
+- **Keys stay protected.** New keys get a passphrase unless you choose `--no-passphrase`. Key files are never uploaded, overwritten or deleted.
+- **Asks before changing your SSH settings,** and keeps a backup.
+
 ## Install
 
 You need **Node.js 22.13 or newer**, **Git** and **OpenSSH** (built into Windows 10/11, macOS and most Linux).
@@ -63,7 +71,7 @@ Choose **Generate a new key**. It prints a line starting with `ssh-ed25519`: tha
 ```
 gitprofile verify your-username
 ```
-The first time, type `yes` if the fingerprint is `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU` (GitHub's official one).
+GitProfile already knows GitHub's official server keys, so there is no "trust this host?" question.
 
 **4. Push.**
 
@@ -150,7 +158,9 @@ eval "$(ssh-agent -s)" && ssh-add ~/.ssh/gitprofile_your-username_ed25519
 | `The passphrase … was wrong` | Type the passphrase you chose for the key. Test it with `ssh-keygen -y -f <key file>`. |
 | `Authentication failed: GitHub did not accept the SSH key` | Add the key to that GitHub account (step 2), then run `gitprofile verify`. |
 | `logs in to GitHub as "x", not "y"` | The key was added to the wrong account. Delete it there and add it to the right one. |
-| `Could not verify GitHub's SSH host key` | Run `ssh -T git@github.com` and type `yes` (check the fingerprint in step 3). |
+| `Stopped: the server did not prove it is GitHub` | Someone on your network may be intercepting the connection, and nothing was sent. Try another network. |
+| `Stopped: the commits you are pushing contain … private key or token` | Remove that file from your commits (`git rm --cached <file>`, add it to `.gitignore`, then `git commit --amend`). If it's really safe, use `--allow-secrets`. |
+| `A new key needs a passphrase, but there is no terminal` | Run the command in a normal terminal window, or add `--no-passphrase`. |
 | `Repository not found` | Check the `owner/repo` name, and create the repository on GitHub first. |
 | `does not have write access` | Push with the account that owns the repository, or get added as a collaborator. |
 | `There are no commits to push yet` | `git add .` and `git commit -m "First commit"`, then push. |

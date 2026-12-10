@@ -61,11 +61,11 @@ export function describeFailure(output, ctx = {}) {
       hint: 'On Linux/macOS run: chmod 600 ~/.ssh/config',
     };
   }
-  if (/Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED/i.test(text)) {
+  if (/Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED|host key is known for|requested strict checking/i.test(text)) {
     return {
       kind: 'host-key',
-      message: "Could not verify GitHub's SSH host key.",
-      hint: `Run "ssh -T git@github.com" once and accept the key only if its fingerprint matches ${FINGERPRINTS_URL}`,
+      message: "Stopped: the server did not prove it is GitHub (its SSH host key does not match GitHub's official keys).",
+      hint: `Someone on this network may be intercepting the connection, so nothing was sent. Try another network. If GitHub has changed its keys (${FINGERPRINTS_URL}), update GitProfile by running the install command again.`,
     };
   }
   if (/Repository not found|does not appear to be a git repository|repository '.*' not found/i.test(text)) {

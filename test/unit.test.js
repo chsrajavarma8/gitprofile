@@ -1,8 +1,14 @@
 import { describe, it } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// Keep GitProfile's files for these tests out of the real home folder.
+process.env.GITPROFILE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gitprofile-unit-'));
 import assert from 'node:assert/strict';
 import { isValidUsername, isValidEmail, parseRemote, assertBranchShape } from '../src/utils/validation.js';
 import { describeFailure } from '../src/utils/errors.js';
-import { gitSshCommand, buildHostBlock } from '../src/services/ssh.js';
+import { gitSshCommand, buildHostBlock, GITHUB_HOST_KEYS, pinnedKnownHostsPath } from '../src/services/ssh.js';
 
 describe('validation', () => {
   it('accepts GitHub-style usernames only', () => {
@@ -71,11 +77,25 @@ describe('ssh helpers', () => {
     if (process.platform === 'win32') assert.match(cmd, /^'[A-Za-z]:\//, 'absolute ssh path on Windows');
     assert.ok(cmd.includes("'-i' 'C:/Users/Jo O'\\''Neil/.ssh/key' '-o' 'IdentitiesOnly=yes'"), cmd);
   });
-  it('builds a marked Host block', () => {
+  it('builds a marked Host block that pins GitHub host keys', () => {
     const block = buildHostBlock({ username: 'Octo-Cat', sshKey: '/home/me/.ssh/k' });
+    const kh = pinnedKnownHostsPath().replace(/\\/g, '/');
+    const khValue = /\s/.test(kh) ? `"${kh}"` : kh;
     assert.equal(
       block,
-      '# >>> gitprofile: octo-cat >>>\nHost github.com-octo-cat\n  HostName github.com\n  User git\n  IdentityFile /home/me/.ssh/k\n  IdentitiesOnly yes\n# <<< gitprofile: octo-cat <<<',
+      `# >>> gitprofile: octo-cat >>>\nHost github.com-octo-cat\n  HostName github.com\n  User git\n  IdentityFile /home/me/.ssh/k\n  IdentitiesOnly yes\n  HostKeyAlias github.com\n  UserKnownHostsFile ${khValue}\n  StrictHostKeyChecking yes\n# <<< gitprofile: octo-cat <<<`,
     );
   });
-});
+  it('pins GitHub host keys with strict checking on every ssh call', () => {
+    const cmd = gitSshCommand('/home/me/.ssh/k');
+    assert.ok(cmd.includes("'StrictHostKeyChecking=yes'"), cmd);
+    assert.ok(cmd.includes("'HostKeyAlias=github.com'"), cmd);
+    assert.match(cmd, /'UserKnownHostsFile="[^"]+known_hosts"'/);
+    const written = fs.readFileSync(pinnedKnownHostsPath(), 'utf8').trim().split('\n');
+    assert.equal(written.length, 3);
+    assert.deepEqual(written.map((l) => l.split(' ')[1]), ['ssh-ed25519', 'ecdsa-sha2-nistp256', 'ssh-rsa']);
+    assert.equal(written[0], `github.com ${GITHUB_HOST_KEYS[0]}`);
+  });
+  it('explains a host key mismatch as a possible interception', () => {
+    assert.match(describeFailure('No ED25519 host key is known for github.com and you have requested strict checking.\r\nHost key verification failed.').message, /did not prove it is GitHub/);
+  });});

@@ -178,3 +178,44 @@ export function lsRemote(url, { env, cwd } = {}) {
   }
   return { status: r.status, output: `${r.stdout || ''}\n${r.stderr || ''}` };
 }
+
+// Text that should never be pushed: private keys and common access tokens.
+const SECRET_RE =
+  '(-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})';
+// File names that are almost always private keys or key stores.
+const SECRET_NAME_RE = /(^|\/)(id_(rsa|dsa|ecdsa|ed25519)(_sk)?|[^/]*_(rsa|ed25519|ecdsa))$|\.(pem|ppk|p12|pfx|key|keystore|jks)$/i;
+
+/**
+ * Look through the commits on `branch` that no remote has yet for private
+ * keys and access tokens. Returns [{ file, commit, reason }].
+ */
+export function findSecrets(branch, cwd) {
+  const ref = `refs/heads/${branch}`;
+  const findings = [];
+  const seen = new Set();
+  const add = (f) => {
+    const id = `${f.file}|${f.reason}`;
+    if (!seen.has(id)) {
+      seen.add(id);
+      findings.push(f);
+    }
+  };
+
+  const changed = git(['log', ref, '--not', '--remotes', '-n', '500', '--name-only', '--format='], { cwd });
+  const paths = [...new Set(changed.stdout.split(/\r?\n/).filter(Boolean))];
+  for (const p of paths) {
+    if (SECRET_NAME_RE.test(p) && !p.endsWith('.pub')) add({ file: p, reason: 'file name looks like a private key' });
+  }
+
+  const commits = git(['log', ref, '--not', '--remotes', '-n', '500', `-G${SECRET_RE}`, '--format=%h'], { cwd });
+  const hits = commits.stdout.split(/\r?\n/).filter(Boolean);
+  if (hits.length) {
+    const inTip = paths.length
+      ? git(['grep', '-I', '-l', '-E', SECRET_RE, ref, '--', ...paths.slice(0, 200)], { cwd }).stdout
+      : '';
+    const files = inTip.split(/\r?\n/).filter(Boolean).map((l) => l.slice(l.indexOf(':') + 1));
+    if (files.length) files.forEach((file) => add({ file, reason: 'contains a private key or access token' }));
+    else hits.forEach((commit) => add({ file: `commit ${commit}`, reason: 'added a private key or token that is still in the history' }));
+  }
+  return findings;
+}

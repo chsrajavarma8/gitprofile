@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { sshDir, sshDirOverridden } from '../utils/config.js';
+import { sshDir, sshDirOverridden, homeDir } from '../utils/config.js';
 import { GitProfileError, describeFailure } from '../utils/errors.js';
 
 const toPosix = (p) => p.replace(/\\/g, '/');
@@ -12,6 +12,53 @@ const shQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
  * name another ssh binary, or hold a JSON array such as ["node","fake-ssh.js"]
  * (the test suite uses this to stand in for GitHub).
  */
+// GitHub's official SSH host keys. Checked on 2026-12-10 against both
+// https://api.github.com/meta and the fingerprints GitHub publishes at
+// https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
+//   ED25519 SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
+//   ECDSA   SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM
+//   RSA     SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s
+export const GITHUB_HOST_KEYS = [
+  'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl',
+  'ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=',
+  'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=',
+];
+
+export const pinnedKnownHostsPath = () => path.join(homeDir(), 'known_hosts');
+
+/**
+ * Write GitHub's official host keys to GitProfile's own known_hosts file.
+ * Every ssh call GitProfile makes checks GitHub's server against these keys
+ * only (StrictHostKeyChecking=yes), so there is no "trust this host?" prompt
+ * and a fake GitHub server is refused instead of trusted.
+ */
+export function ensurePinnedKnownHosts() {
+  const file = pinnedKnownHostsPath();
+  const content = GITHUB_HOST_KEYS.map((k) => `github.com ${k}`).join('\n') + '\n';
+  let current = null;
+  try {
+    current = fs.readFileSync(file, 'utf8');
+  } catch {
+    // not written yet
+  }
+  if (current !== content) {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(file, content, { mode: 0o600 });
+  }
+  return file;
+}
+
+/** ssh options that pin GitHub's host keys. */
+export function hostKeyOptions() {
+  const file = toPosix(ensurePinnedKnownHosts());
+  return [
+    '-o', 'StrictHostKeyChecking=yes',
+    '-o', 'HostKeyAlias=github.com',
+    '-o', `UserKnownHostsFile="${file}"`,
+    '-o', 'UpdateHostKeys=no',
+  ];
+}
+
 let resolvedSsh = null;
 
 /**
@@ -46,6 +93,7 @@ export function sshBaseCommand() {
     base = override.trim().startsWith('[') ? JSON.parse(override) : [override];
   }
   if (sshDirOverridden()) base = [...base, '-F', sshConfigPath()];
+  base = [...base, ...hostKeyOptions()];
   // Without a terminal nobody can answer a passphrase or host-key prompt:
   // fail immediately instead of hanging.
   if (!process.stdin.isTTY) base = [...base, '-o', 'BatchMode=yes'];
@@ -156,6 +204,9 @@ export function buildHostBlock(profile, eol = '\n') {
     '  User git',
     `  IdentityFile ${formatConfigPath(profile.sshKey)}`,
     '  IdentitiesOnly yes',
+    '  HostKeyAlias github.com',
+    `  UserKnownHostsFile ${formatConfigPath(pinnedKnownHostsPath())}`,
+    '  StrictHostKeyChecking yes',
     endMarker(profile.username),
   ].join(eol);
 }

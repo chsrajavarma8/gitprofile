@@ -132,7 +132,12 @@ function generateOrReuse(username, email, opts) {
     log.info(`A key already exists at ${style.path(keyPath)}; reusing it instead of overwriting.`);
     return keyPath;
   }
-  const passphrase = opts.passphrase !== false && isInteractive();
+  const passphrase = opts.passphrase !== false;
+  if (passphrase && !isInteractive()) {
+    throw new GitProfileError('A new key needs a passphrase, but there is no terminal to type it in.', {
+      hint: 'Run the command in a normal terminal window, or pass --no-passphrase to create a key without one (anyone who copies the key file could then use it).',
+    });
+  }
   if (passphrase) log.step('Creating a new ed25519 key. You can protect it with a passphrase (recommended) or leave it empty.');
   ssh.generateKey(keyPath, email, { passphrase });
   log.success(`Created SSH key ${style.path(keyPath)}`);

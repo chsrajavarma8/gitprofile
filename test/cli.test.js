@@ -168,6 +168,11 @@ describe('gitprofile CLI', () => {
     assert.equal(r.code, 1, 'no terminal: missing email is an error, not a hang');
     assert.match(r.out, /--email/);
 
+    r = cli(['add', 'user9', '--email', 'x@example.com', '--generate', '--yes']);
+    assert.equal(r.code, 1, 'no terminal: never silently create a key without a passphrase');
+    assert.match(r.out, /--no-passphrase/);
+    assert.ok(!fs.existsSync(keyOf('user9')));
+
     r = cli(['add', 'user9', '--email', 'x@example.com', '--key', path.join(sshDir, 'nope')]);
     assert.equal(r.code, 1);
     assert.match(r.out, /SSH key not found/);
@@ -336,6 +341,47 @@ describe('gitprofile CLI', () => {
 
     r = cli(['push', 'user2', '--upload-pack=evil'], { cwd: work });
     assert.equal(r.code, 1);
+  });
+
+  it('refuses to push private keys and tokens', () => {
+    const before = gitIn(work, ['rev-parse', 'HEAD']);
+    const keyHeader = '-----BEGIN ' + 'OPENSSH PRIVATE KEY-----';
+    const keyFooter = '-----END ' + 'OPENSSH PRIVATE KEY-----';
+
+    fs.writeFileSync(path.join(work, 'leak.txt'), `${keyHeader}\nAAAA\n${keyFooter}\n`);
+    gitIn(work, ['add', 'leak.txt']);
+    gitIn(work, ['commit', '-q', '-m', 'oops']);
+    let r = cli(['push', 'user2'], { cwd: work });
+    assert.equal(r.code, 1);
+    assert.match(r.out, /private key or token: leak\.txt/);
+
+    gitIn(work, ['rm', '-q', 'leak.txt']);
+    gitIn(work, ['commit', '-q', '-m', 'remove it again']);
+    r = cli(['push', 'user2'], { cwd: work });
+    assert.equal(r.code, 1, 'a key deleted in a later commit is still in the history');
+    assert.match(r.out, /still in the history/);
+
+    gitIn(work, ['reset', '-q', '--hard', before]);
+    fs.writeFileSync(path.join(work, 'settings.txt'), `token=ghp_${'a1B2'.repeat(9)}\n`);
+    gitIn(work, ['add', 'settings.txt']);
+    gitIn(work, ['commit', '-q', '-m', 'token']);
+    r = cli(['push', 'user2'], { cwd: work });
+    assert.equal(r.code, 1);
+    assert.match(r.out, /settings\.txt/);
+
+    gitIn(work, ['reset', '-q', '--hard', before]);
+    fs.writeFileSync(path.join(work, 'id_ed25519'), 'not really a key\n');
+    gitIn(work, ['add', 'id_ed25519']);
+    gitIn(work, ['commit', '-q', '-m', 'key file']);
+    r = cli(['push', 'user2'], { cwd: work });
+    assert.equal(r.code, 1);
+    assert.match(r.out, /id_ed25519 \(file name looks like a private key\)/);
+
+    gitIn(work, ['switch', '-q', '-c', 'fixtures']);
+    r = cli(['push', 'user2', 'fixtures', '--allow-secrets'], { cwd: work });
+    assert.equal(r.code, 0, r.out);
+    gitIn(work, ['switch', '-q', 'main']);
+    gitIn(work, ['reset', '-q', '--hard', before]);
   });
 
   it('rejects unknown profiles', () => {

@@ -32,7 +32,7 @@ export function buildProgram() {
     .option('-n, --name <name>', 'name shown on commits (default: the username)')
     .option('-k, --key <path>', 'use an existing private SSH key')
     .option('-g, --generate', 'generate a new ed25519 key for this account')
-    .option('--no-passphrase', 'generate the key without a passphrase')
+    .option('--no-passphrase', 'generate the key without a passphrase (needed when no terminal can ask for one)')
     .option('-d, --default', 'make this the default profile')
     .option('-a, --alias <nickname>', 'also give the account a nickname, e.g. work')
     .option('--no-ssh-config', 'do not offer to add an SSH alias to ~/.ssh/config')
@@ -56,6 +56,7 @@ export function buildProgram() {
     .option('--ssh', 'push over SSH even if the repository was connected with --https')
     .option('--force-with-lease', 'overwrite the remote branch if nobody else changed it')
     .option('--no-verify', 'skip the check that the key logs in as this account')
+    .option('--allow-secrets', 'push even if the commits seem to contain a private key or token')
     .action(pushCommand);
 
   program

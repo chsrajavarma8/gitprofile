@@ -50,6 +50,14 @@ export async function pushCommand(usernameArg, branchArg, opts) {
   // Future commits in this repository use the profile's identity.
   git.setIdentity(profile, { scope: 'local' });
 
+  const secrets = git.findSecrets(branch);
+  if (secrets.length && !opts.allowSecrets) {
+    const list = secrets.slice(0, 10).map((s) => `${s.file} (${s.reason})`).join('; ');
+    throw new GitProfileError(`Stopped: the commits you are pushing contain what looks like a private key or token: ${list}.`, {
+      hint: 'Nothing was pushed. Remove the file from your commits (git rm --cached <file>, add it to .gitignore, then fix the commit, e.g. git commit --amend). If it really is safe (for example a test fixture), push with --allow-secrets.',
+    });
+  }
+
   const foreign = git.unpushedAuthorEmails(branch).filter((e) => e.toLowerCase() !== profile.email.toLowerCase());
   if (foreign.length) {
     log.warn(`Some commits being pushed were authored as ${foreign.join(', ')}, not ${profile.email}.`);
