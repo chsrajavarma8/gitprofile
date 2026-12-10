@@ -9,7 +9,17 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - `install.sh`: one-line installer for macOS and Linux.
-- `SECURITY.md` with a private way to report vulnerabilities; Dependabot for npm and GitHub Actions.
+- `SECURITY.md` with a private way to report vulnerabilities.
+
+### Changed
+
+- Install commands, the `install.ps1`/`install.sh` help text and the `package.json` homepage now point to this GitHub repository. The separate project website was retired.
+- CI uses `actions/checkout@v7` and `actions/setup-node@v7`.
+
+### Removed
+
+- The project website (`site/`) and its GitHub Pages deployment.
+- Dependabot version updates. Dependencies are now reviewed and updated by hand.
 
 ### Security
 
@@ -51,4 +61,5 @@ First public release.
 - Node.js 22.13 or newer, Git and OpenSSH.
 - Automated tests pass on Windows, macOS and Ubuntu with Node.js 22.13, 22 and 24. Used day to day on Windows 11.
 
+[1.1.0]: https://github.com/chsrajavarma8/gitprofile/releases/tag/v1.1.0
 [1.0.0]: https://github.com/chsrajavarma8/gitprofile/releases/tag/v1.0.0
