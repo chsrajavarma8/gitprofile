@@ -21,8 +21,13 @@ First public release.
 - Non-interactive use: GitProfile fails with a message naming the missing flag instead of waiting for input, and never edits `~/.ssh/config` without `--yes`.
 - An automated test suite: unit tests, plus end-to-end tests against real git and ssh-keygen with a fake GitHub SSH endpoint.
 
-### Tested on
+- Windows: git uses the same OpenSSH as `gitprofile verify`, so passphrase prompts and the Windows ssh-agent work when pushing.
+- A wrong key passphrase is reported as such, not as a rejected key.
+- `.gitignore` blocks SSH keys and credentials from being committed.
 
-- Windows 11 (Node.js 26.12, Git 2.56, Windows OpenSSH). Linux and macOS are not yet verified; the included CI workflow covers them.
+### Requirements and testing
+
+- Node.js 22.13 or newer, Git and OpenSSH.
+- Automated tests pass on Windows, macOS and Ubuntu with Node.js 22.13, 22 and 24. Used day to day on Windows 11.
 
 [1.0.0]: https://github.com/chsrajavarma8/gitprofile/releases/tag/v1.0.0

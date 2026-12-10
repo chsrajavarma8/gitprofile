@@ -17,7 +17,7 @@ export async function pushCommand(usernameArg, branchArg, opts) {
 
   if (!git.hasCommits()) {
     throw new GitProfileError('There are no commits to push yet.', {
-      hint: 'Create one first: git add . && git commit -m "First commit"',
+      hint: `Create one first: gitprofile use ${profile.username}, then git add . and git commit -m "First commit"`,
     });
   }
 
