@@ -245,6 +245,6 @@ export function testAuthentication(profile, { host = 'github.com' } = {}) {
   if (m) return { ok: true, githubUser: m[1] };
   return {
     ok: false,
-    ...describeFailure(output, { username: profile.username, publicKeyPath: publicKeyPath(profile.sshKey) }),
+    ...describeFailure(output, { username: profile.username, keyPath: profile.sshKey, publicKeyPath: publicKeyPath(profile.sshKey) }),
   };
 }

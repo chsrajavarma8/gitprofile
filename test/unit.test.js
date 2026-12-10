@@ -56,6 +56,7 @@ describe('describeFailure', () => {
     assert.equal(kind('remote: error: GH006: Protected branch update failed'), 'protected');
     assert.equal(kind('fatal: Authentication failed for https://github.com/a/b.git/'), 'https-auth');
     assert.equal(kind('error: src refspec nope does not match any'), 'branch');
+    assert.equal(kind('Load key "C:/x/key": incorrect passphrase supplied to decrypt private key\ngit@github.com: Permission denied (publickey).'), 'passphrase');
     assert.equal(kind('fatal: something odd'), 'unknown');
   });
   it('names the account in access errors', () => {

@@ -65,6 +65,7 @@ export async function connectCommand(username, repoArg, opts) {
       const f = describeFailure(check.output, {
         username: profile.username,
         repo: slug,
+        keyPath: profile.sshKey,
         publicKeyPath: ssh.publicKeyPath(profile.sshKey),
       });
       throw new GitProfileError(f.message, { hint: f.hint });

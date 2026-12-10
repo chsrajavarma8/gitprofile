@@ -33,11 +33,18 @@ export function describeFailure(output, ctx = {}) {
       hint: `Ask the owner to add ${m[2]} as a collaborator, or push with a different profile.`,
     };
   }
+  if (/incorrect passphrase|bad passphrase/i.test(text)) {
+    return {
+      kind: 'passphrase',
+      message: `The passphrase for ${who}'s SSH key was wrong.`,
+      hint: `Try again and type the passphrase you chose when the key was created (nothing appears while you type). Test it with: ssh-keygen -y -f "${ctx.keyPath || '<your key>'}"`,
+    };
+  }
   if (/Permission denied \(publickey/i.test(text)) {
     return {
       kind: 'auth',
       message: `Authentication failed: GitHub did not accept the SSH key for ${who}.`,
-      hint: `Add ${ctx.publicKeyPath || 'the public key'} to that GitHub account at https://github.com/settings/ssh/new, then run: gitprofile verify ${ctx.username || ''}`.trim(),
+      hint: `Add ${ctx.publicKeyPath || 'the public key'} to that GitHub account at https://github.com/settings/ssh/new (as an Authentication Key), then run: gitprofile verify ${ctx.username || ''}`.trim(),
     };
   }
   if (/UNPROTECTED PRIVATE KEY FILE|bad permissions/i.test(text)) {

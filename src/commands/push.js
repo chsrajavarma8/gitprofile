@@ -59,7 +59,7 @@ export async function pushCommand(usernameArg, branchArg, opts) {
   const upstreamFlag = git.upstreamRemote(branch) ? [] : ['-u'];
   const extra = opts.forceWithLease ? ['--force-with-lease'] : [];
   const refspec = `refs/heads/${branch}:refs/heads/${branch}`;
-  const ctx = { username: profile.username, repo: slug, branch, publicKeyPath: ssh.publicKeyPath(profile.sshKey) };
+  const ctx = { username: profile.username, repo: slug, branch, keyPath: profile.sshKey, publicKeyPath: ssh.publicKeyPath(profile.sshKey) };
   let result;
 
   if (transport === 'https') {
