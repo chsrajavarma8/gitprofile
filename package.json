@@ -1,0 +1,53 @@
+{
+  "name": "gitprofile",
+  "version": "1.0.0",
+  "description": "Manage multiple GitHub accounts on one computer and push with the right identity and SSH key: gitprofile push <username>",
+  "type": "module",
+  "bin": {
+    "gitprofile": "bin/gitprofile.js"
+  },
+  "main": "src/index.js",
+  "exports": "./src/index.js",
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "start": "node bin/gitprofile.js",
+    "test": "node --test --test-concurrency=1 test/"
+  },
+  "keywords": [
+    "git",
+    "github",
+    "ssh",
+    "multiple-accounts",
+    "git-identity",
+    "cli",
+    "profile",
+    "push"
+  ],
+  "author": "GitProfile contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chsrajavarma8/gitprofile.git"
+  },
+  "bugs": {
+    "url": "https://github.com/chsrajavarma8/gitprofile/issues"
+  },
+  "homepage": "https://github.com/chsrajavarma8/gitprofile#readme",
+  "engines": {
+    "node": "^22.13.0 || >=23.5.0"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^8.8.2",
+    "chalk": "^6.0.1",
+    "commander": "^15.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
