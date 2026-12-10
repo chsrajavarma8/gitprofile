@@ -67,7 +67,8 @@ describe('describeFailure', () => {
 describe('ssh helpers', () => {
   it('quotes the key path for GIT_SSH_COMMAND, including spaces and quotes', () => {
     const cmd = gitSshCommand("C:\\Users\\Jo O'Neil\\.ssh\\key");
-    assert.match(cmd, /^'ssh' /);
+    assert.match(cmd, /^'[^']*ssh(\.exe)?' /i);
+    if (process.platform === 'win32') assert.match(cmd, /^'[A-Za-z]:\//, 'absolute ssh path on Windows');
     assert.ok(cmd.includes("'-i' 'C:/Users/Jo O'\\''Neil/.ssh/key' '-o' 'IdentitiesOnly=yes'"), cmd);
   });
   it('builds a marked Host block', () => {

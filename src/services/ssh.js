@@ -12,9 +12,36 @@ const shQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
  * name another ssh binary, or hold a JSON array such as ["node","fake-ssh.js"]
  * (the test suite uses this to stand in for GitHub).
  */
+let resolvedSsh = null;
+
+/**
+ * Full path of the ssh program on PATH. On Windows this matters: Git for
+ * Windows runs GIT_SSH_COMMAND through its own shell, where a bare "ssh" is
+ * Git's bundled copy, not the Windows OpenSSH that `gitprofile verify` uses.
+ * The two can behave differently (Git's copy often cannot show a passphrase
+ * prompt in PowerShell, and does not use the Windows ssh-agent), so verify
+ * would pass while push fails. Using the same absolute path for both keeps
+ * them identical.
+ */
+export function findSsh() {
+  if (resolvedSsh) return resolvedSsh;
+  resolvedSsh = 'ssh';
+  if (process.platform === 'win32') {
+    const exts = (process.env.PATHEXT || '.EXE').split(';').filter(Boolean);
+    for (const dir of (process.env.PATH || '').split(';').filter(Boolean)) {
+      const hit = exts.map((ext) => path.join(dir, `ssh${ext.toLowerCase()}`)).find((p) => fs.existsSync(p));
+      if (hit) {
+        resolvedSsh = hit;
+        break;
+      }
+    }
+  }
+  return resolvedSsh;
+}
+
 export function sshBaseCommand() {
   const override = process.env.GITPROFILE_SSH_BIN;
-  let base = ['ssh'];
+  let base = [findSsh()];
   if (override) {
     base = override.trim().startsWith('[') ? JSON.parse(override) : [override];
   }
