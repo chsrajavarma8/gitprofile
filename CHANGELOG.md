@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Website at https://gitprofile.rajavarma.site with one-line installers: `install.ps1` (Windows) and the new `install.sh` (macOS and Linux).
+- `install.sh`: one-line installer for macOS and Linux.
 - `SECURITY.md` with a private way to report vulnerabilities; Dependabot for npm and GitHub Actions.
 
 ### Security

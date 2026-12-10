@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs GitProfile on macOS and Linux.
 #
-#   curl -fsSL https://gitprofile.rajavarma.site/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.sh | sh
 #
 # Checks for Node.js 22.13+, npm, Git and OpenSSH, downloads GitProfile from
 # GitHub and installs the `gitprofile` command with npm. Nothing else is
@@ -53,4 +53,4 @@ if has gitprofile; then
 else
   warn "Installed, but 'gitprofile' is not on your PATH yet. Open a new terminal, or add $(npm prefix -g)/bin to PATH."
 fi
-printf '\nNext steps:\n  gitprofile add YOUR-GITHUB-USERNAME --email you@example.com\n  gitprofile verify YOUR-GITHUB-USERNAME\n  gitprofile push YOUR-GITHUB-USERNAME\n\nHelp: https://gitprofile.rajavarma.site\n'
+printf '\nNext steps:\n  gitprofile add YOUR-GITHUB-USERNAME --email you@example.com\n  gitprofile verify YOUR-GITHUB-USERNAME\n  gitprofile push YOUR-GITHUB-USERNAME\n\nHelp: https://github.com/chsrajavarma8/gitprofile#readme\n'

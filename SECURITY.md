@@ -13,7 +13,7 @@ in the changelog unless you prefer not to be.
 ## Supported versions
 
 Only the latest release receives security fixes. Update by running the install
-command again (see https://gitprofile.rajavarma.site).
+command again (see the README).
 
 ## What GitProfile protects
 

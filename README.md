@@ -1,7 +1,5 @@
 # GitProfile
 
-**Website: https://gitprofile.rajavarma.site**
-
 Use several GitHub accounts on one computer, and push as any of them with one command:
 
 ```
@@ -33,17 +31,17 @@ You need **Node.js 22.13 or newer**, **Git** and **OpenSSH** (built into Windows
 
 **Windows (Command Prompt)**
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://gitprofile.rajavarma.site/install.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.ps1 | iex"
 ```
 
 **Windows (PowerShell)**
 ```powershell
-irm https://gitprofile.rajavarma.site/install.ps1 | iex
+irm https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.ps1 | iex
 ```
 
 **macOS and Linux (Ubuntu, Debian, Fedora, Arch…)**
 ```bash
-curl -fsSL https://gitprofile.rajavarma.site/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.sh | sh
 ```
 
 Then open a **new** terminal and check: `gitprofile version`
@@ -177,7 +175,7 @@ eval "$(ssh-agent -s)" && ssh-add ~/.ssh/gitprofile_your-username_ed25519
 
 **Windows (PowerShell)**
 ```powershell
-& ([scriptblock]::Create((irm https://gitprofile.rajavarma.site/install.ps1))) -Uninstall
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.ps1))) -Uninstall
 ```
 
 **macOS and Linux**
