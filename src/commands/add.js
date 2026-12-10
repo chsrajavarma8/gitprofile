@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { addProfile, getProfile, findProfileByKey } from '../services/profile.js';
+import { addProfile, findProfile, findProfileByKey, addAlias } from '../services/profile.js';
 import * as ssh from '../services/ssh.js';
 import { GitProfileError } from '../utils/errors.js';
 import { assertUsername, assertEmail, assertDisplayName, isValidEmail, isValidDisplayName, expandHome } from '../utils/validation.js';
@@ -13,9 +13,18 @@ import { configureHostAlias } from './shared.js';
  */
 export async function addCommand(username, opts) {
   assertUsername(username);
-  if (getProfile(username)) {
-    throw new GitProfileError(`A profile named "${username}" already exists.`, {
-      hint: `See it with "gitprofile list", or remove it first with "gitprofile remove ${username}".`,
+  const existing = findProfile(username);
+  if (existing) {
+    throw new GitProfileError(
+      existing.username.toLowerCase() === username.toLowerCase()
+        ? `A profile named "${username}" already exists.`
+        : `"${username}" is already a nickname for ${existing.username}.`,
+      { hint: `See your profiles with "gitprofile list". To start over, remove it first with "gitprofile remove ${existing.username}".` },
+    );
+  }
+  if (opts.alias && findProfile(opts.alias)) {
+    throw new GitProfileError(`The nickname "${opts.alias}" is already taken by ${findProfile(opts.alias).username}.`, {
+      hint: 'Choose a different nickname.',
     });
   }
 
@@ -53,6 +62,10 @@ export async function addCommand(username, opts) {
 
   const saved = addProfile(profile, { makeDefault: Boolean(opts.default) });
   log.success(`Profile ${style.user(saved.username)} added.`);
+  if (opts.alias) {
+    addAlias(saved.username, opts.alias);
+    log.success(`Nickname ${style.tag(opts.alias)} added: you can run "gitprofile push ${opts.alias}".`);
+  }
 
   printPublicKeyInstructions(saved);
 

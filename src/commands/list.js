@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { listProfiles, getDefault, getCurrent } from '../services/profile.js';
+import { listProfiles, getDefault, getCurrent, aliasesOf } from '../services/profile.js';
 import { log, style } from '../utils/terminal.js';
 
 export async function listCommand(opts = {}) {
@@ -18,7 +18,8 @@ export async function listCommand(opts = {}) {
   profiles.forEach((p, i) => {
     const tags = [same(p, def) && 'Default', same(p, current) && 'Current'].filter(Boolean);
     const tagText = tags.length ? ` ${style.tag(`(${tags.join(', ')})`)}` : '';
-    log.plain(`${i + 1}. ${style.user(p.username)}${tagText}`);
+    const nick = aliasesOf(p).length ? style.dim(` aka ${aliasesOf(p).join(', ')}`) : '';
+    log.plain(`${i + 1}. ${style.user(p.username)}${nick}${tagText}`);
     if (opts.verbose !== false) {
       log.plain(style.dim(`   ${p.name} <${p.email}>`));
       const missing = fs.existsSync(p.sshKey) ? '' : '  [missing!]';

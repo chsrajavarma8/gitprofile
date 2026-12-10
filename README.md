@@ -86,6 +86,18 @@ gitprofile push your-username
 
 For a second account, repeat steps 1–3 with the other username, then push with `gitprofile push other-username`.
 
+## Nicknames
+
+Give each account a short name and use it instead of the username:
+```
+gitprofile alias your-username mine
+gitprofile alias your-work-username work
+
+gitprofile push mine
+gitprofile push work
+```
+Nicknames work in every command (`push`, `use`, `verify`, `connect`…). See them with `gitprofile alias`, remove one with `gitprofile alias --remove work`, or set one while adding: `gitprofile add your-username --email you@example.com --alias mine`.
+
 ## Commands
 
 | Command | What it does |
@@ -95,6 +107,7 @@ For a second account, repeat steps 1–3 with the other username, then push with
 | `gitprofile push [username] [branch]` | Push as that account |
 | `gitprofile connect <username> <owner/repo>` | Link this folder to a GitHub repository and account |
 | `gitprofile use <username>` | Use this account for commits in this folder |
+| `gitprofile alias <username> <nickname>` | Give an account a nickname, then `gitprofile push <nickname>` |
 | `gitprofile list` | Show all accounts |
 | `gitprofile current` | Show which account is active here |
 | `gitprofile default <username>` | Account used when none is given |
@@ -130,6 +143,7 @@ eval "$(ssh-agent -s)" && ssh-add ~/.ssh/gitprofile_your-username_ed25519
 
 | You see | Do this |
 |---|---|
+| `No profile or nickname named …` | Check the spelling, see your accounts with `gitprofile list` and nicknames with `gitprofile alias`. |
 | `The system cannot find the file specified` | You typed `< >` around the name. Type only the name. |
 | `'gitprofile' is not recognized` | Open a new terminal window. If it still fails, run the install command again. |
 | `Node.js … is too old` | Install Node.js 22.13 or newer (see *Need Node.js?* above), open a new window, then install again. |

@@ -43,6 +43,7 @@ export function welcome() {
     ['push [username] [branch]', 'Push the current repo as that account'],
     ['connect <username> [repo]', 'Link this repo to an account'],
     ['verify [username]', 'Check SSH authentication with GitHub'],
+    ['alias <username> <nickname>', 'Nickname an account: push work'],
     ['list', 'Show all accounts'],
     ['current', 'Show the active account'],
     ['default <username>', 'Set the default account'],

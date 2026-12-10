@@ -287,6 +287,40 @@ describe('gitprofile CLI', () => {
     assert.equal(gitIn(path.join(gh, 'repos', 'user2', 'other.git'), ['rev-parse', 'main']), gitIn(repo2, ['rev-parse', 'HEAD']));
   });
 
+  it('pushes using a nickname instead of the username', () => {
+    let r = cli(['alias', 'user2', 'work']);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /work is now a nickname for user2/);
+    assert.match(cli(['list']).out, /user2 aka work/);
+    assert.match(cli(['alias']).out, /work\s+→ user2/);
+
+    commit(work, 'nick.txt');
+    r = cli(['push', 'work'], { cwd: work });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /as user2/);
+    assert.equal(lastLog().user, 'user2');
+    assert.equal(cli(['verify', 'work']).code, 0, 'other commands accept nicknames too');
+
+    r = cli(['alias', 'user1', 'work']);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /already a nickname for user2/);
+    r = cli(['alias', 'user1', 'user2']);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /already the username/);
+    r = cli(['alias', 'user1', 'bad_nick']);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /not a valid nickname/);
+    r = cli(['add', 'work', '--email', 'x@example.com', '--generate', '--yes']);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /already a nickname for user2/);
+
+    r = cli(['alias', '--remove', 'work']);
+    assert.equal(r.code, 0, r.out);
+    r = cli(['push', 'work'], { cwd: work });
+    assert.equal(r.code, 1);
+    assert.match(r.out, /No profile or nickname named "work"/);
+  });
+
   it('supports an explicit branch and rejects invalid ones', () => {
     gitIn(work, ['branch', 'feature/x']);
     let r = cli(['push', 'user2', 'feature/x'], { cwd: work });
@@ -307,12 +341,13 @@ describe('gitprofile CLI', () => {
   it('rejects unknown profiles', () => {
     const r = cli(['push', 'ghost'], { cwd: work });
     assert.equal(r.code, 1);
-    assert.match(r.out, /No profile named "ghost"/);
+    assert.match(r.out, /No profile or nickname named "ghost"/);
     assert.match(r.out, /Known profiles: user1, user2/);
   });
 
   it('7. handles authentication errors', () => {
-    let r = cli(['add', 'user3', '--email', 'u3@example.com', '--generate', '--no-passphrase', '--yes']);
+    let r = cli(['add', 'user3', '--email', 'u3@example.com', '--generate', '--no-passphrase', '--yes', '--alias', 'temp']);
+    assert.match(r.out, /Nickname temp added/);
     assert.equal(r.code, 0, r.out);
 
     // Key not on any GitHub account.
@@ -364,6 +399,7 @@ describe('gitprofile CLI', () => {
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /Removed profile user3/);
     assert.ok(fs.existsSync(keyOf('user3')), 'key file is kept');
+    assert.doesNotMatch(cli(['alias']).out, /temp/, 'nicknames go with the removed profile');
     assert.equal(profiles().profiles.user3, undefined);
     const config = fs.readFileSync(path.join(sshDir, 'config'), 'utf8');
     assert.doesNotMatch(config, /github\.com-user3/);

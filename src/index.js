@@ -11,6 +11,7 @@ import { removeCommand } from './commands/remove.js';
 import { defaultCommand } from './commands/default.js';
 import { connectCommand } from './commands/connect.js';
 import { verifyCommand } from './commands/verify.js';
+import { aliasCommand } from './commands/alias.js';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 export const VERSION = pkg.version;
@@ -33,6 +34,7 @@ export function buildProgram() {
     .option('-g, --generate', 'generate a new ed25519 key for this account')
     .option('--no-passphrase', 'generate the key without a passphrase')
     .option('-d, --default', 'make this the default profile')
+    .option('-a, --alias <nickname>', 'also give the account a nickname, e.g. work')
     .option('--no-ssh-config', 'do not offer to add an SSH alias to ~/.ssh/config')
     .option('-y, --yes', 'answer yes to confirmation prompts (allows editing ~/.ssh/config)')
     .action(addCommand);
@@ -82,6 +84,15 @@ export function buildProgram() {
     .argument('<username>', 'profile to remove')
     .option('-y, --yes', 'do not ask for confirmation')
     .action(removeCommand);
+
+  program
+    .command('alias')
+    .description('give an account a nickname, e.g. gitprofile alias my-username work')
+    .argument('[username]', 'account to name (or, with --remove, the nickname to remove)')
+    .argument('[nickname]', 'the nickname to use instead of the username')
+    .option('-r, --remove', 'remove a nickname')
+    .addHelpText('after', '\nExamples:\n  gitprofile alias my-username work    then: gitprofile push work\n  gitprofile alias                      list nicknames\n  gitprofile alias --remove work')
+    .action(aliasCommand);
 
   program
     .command('default')
