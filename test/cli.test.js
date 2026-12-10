@@ -102,8 +102,9 @@ describe('gitprofile CLI', () => {
     assert.equal(r.code, 0);
     assert.match(r.out, /GITPROFILE/);
     assert.match(r.out, /gitprofile push \[username\]/);
-    assert.match(cli(['version']).out, /gitprofile v1\.0\.0/);
-    assert.match(cli(['--version']).out, /1\.0\.0/);
+    const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    assert.ok(cli(['version']).out.includes(`gitprofile v${version}`));
+    assert.ok(cli(['--version']).out.includes(version));
   });
 
   it('1. adds two GitHub accounts with generated keys and SSH aliases', () => {

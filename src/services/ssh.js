@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { sshDir, sshDirOverridden, homeDir } from '../utils/config.js';
 import { GitProfileError, describeFailure } from '../utils/errors.js';
+import { resolveExecutable } from '../utils/exec.js';
 
 const toPosix = (p) => p.replace(/\\/g, '/');
 const shQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
@@ -59,8 +60,6 @@ export function hostKeyOptions() {
   ];
 }
 
-let resolvedSsh = null;
-
 /**
  * Full path of the ssh program on PATH. On Windows this matters: Git for
  * Windows runs GIT_SSH_COMMAND through its own shell, where a bare "ssh" is
@@ -71,26 +70,22 @@ let resolvedSsh = null;
  * them identical.
  */
 export function findSsh() {
-  if (resolvedSsh) return resolvedSsh;
-  resolvedSsh = 'ssh';
-  if (process.platform === 'win32') {
-    const exts = (process.env.PATHEXT || '.EXE').split(';').filter(Boolean);
-    for (const dir of (process.env.PATH || '').split(';').filter(Boolean)) {
-      const hit = exts.map((ext) => path.join(dir, `ssh${ext.toLowerCase()}`)).find((p) => fs.existsSync(p));
-      if (hit) {
-        resolvedSsh = hit;
-        break;
-      }
-    }
-  }
-  return resolvedSsh;
+  // Absolute path from PATH only, never the current folder (see utils/exec.js).
+  return resolveExecutable('ssh');
 }
 
 export function sshBaseCommand() {
   const override = process.env.GITPROFILE_SSH_BIN;
   let base = [findSsh()];
   if (override) {
-    base = override.trim().startsWith('[') ? JSON.parse(override) : [override];
+    try {
+      base = override.trim().startsWith('[') ? JSON.parse(override) : [override];
+    } catch {
+      throw new GitProfileError('GITPROFILE_SSH_BIN is not valid JSON.', { hint: 'Unset it, or set it to an ssh path or a JSON array such as ["ssh"].' });
+    }
+    if (!Array.isArray(base) || !base.length || !base.every((a) => typeof a === 'string' && a)) {
+      throw new GitProfileError('GITPROFILE_SSH_BIN must be a program path or a JSON array of strings.');
+    }
   }
   if (sshDirOverridden()) base = [...base, '-F', sshConfigPath()];
   base = [...base, ...hostKeyOptions()];
@@ -149,7 +144,7 @@ export function generateKey(keyPath, email, { passphrase = true } = {}) {
   fs.mkdirSync(path.dirname(keyPath), { recursive: true, mode: 0o700 });
   const args = ['-t', 'ed25519', '-C', email, '-f', keyPath];
   if (!passphrase) args.push('-N', '');
-  const result = spawnSync('ssh-keygen', args, { stdio: passphrase ? 'inherit' : ['ignore', 'pipe', 'pipe'] });
+  const result = spawnSync(resolveExecutable('ssh-keygen'), args, { stdio: passphrase ? 'inherit' : ['ignore', 'pipe', 'pipe'] });
   if (result.error) {
     throw new GitProfileError('Could not run ssh-keygen. Is OpenSSH installed?', {
       hint: process.platform === 'win32'
@@ -273,7 +268,17 @@ export function writeSshConfig(newContent) {
     backup = `${file}.gitprofile-${new Date().toISOString().replace(/[:.]/g, '-')}.bak`;
     fs.copyFileSync(file, backup, fs.constants.COPYFILE_EXCL);
   }
-  fs.writeFileSync(file, newContent, { mode: 0o600 });
+  // Write to a temporary file first, then swap it in, so a crash or a full
+  // disk can never leave a half-written ~/.ssh/config behind.
+  const tmp = `${file}.gitprofile-${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, newContent, { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try { fs.unlinkSync(tmp); } catch { /* already gone */ }
+    throw new GitProfileError(`Could not write ${file}: ${err.message}`, backup ? { hint: `Your previous file is saved at ${backup}` } : {});
+  }
+  try { fs.chmodSync(file, 0o600); } catch { /* no-op on Windows */ }
   return backup;
 }
 

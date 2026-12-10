@@ -101,9 +101,18 @@ export function parseRemote(url) {
   return null;
 
   function build(host, owner, repo, protocol) {
-    if (!isValidUsername(owner) || !isValidRepoName(repo)) return null;
+    if (!isValidUsername(owner) || !isValidRepoName(repo) || !isSafeHost(host)) return null;
     return { host: host.toLowerCase(), owner, repo, protocol };
   }
+}
+
+/**
+ * A host name or SSH alias that cannot be mistaken for a command-line option
+ * (e.g. "-oProxyCommand=...") or carry shell/config syntax: letters, digits,
+ * dots, hyphens and underscores, starting with a letter or digit.
+ */
+export function isSafeHost(host) {
+  return typeof host === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$/.test(host);
 }
 
 export function isGitHubHost(host) {

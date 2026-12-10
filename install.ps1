@@ -7,13 +7,13 @@
     installs the `gitprofile` command globally with npm and verifies it runs.
 
     One-line install (PowerShell):
-      irm https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.ps1 | iex
+      irm https://gitprofile.rajavarma.site/install.ps1 | iex
 
     One-line install (Command Prompt):
-      powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.ps1 | iex"
+      powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://gitprofile.rajavarma.site/install.ps1 | iex"
 
     With options, from PowerShell:
-      & ([scriptblock]::Create((irm https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.ps1))) -Uninstall
+      & ([scriptblock]::Create((irm https://gitprofile.rajavarma.site/install.ps1))) -Uninstall
 
     Where GitProfile is installed from (-Source):
       local   : a downloaded or cloned copy of the project (-Path, default: this script's folder)

@@ -8,7 +8,11 @@ process.env.GITPROFILE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gitprofile-
 import assert from 'node:assert/strict';
 import { isValidUsername, isValidEmail, parseRemote, assertBranchShape } from '../src/utils/validation.js';
 import { describeFailure } from '../src/utils/errors.js';
-import { gitSshCommand, buildHostBlock, GITHUB_HOST_KEYS, pinnedKnownHostsPath } from '../src/services/ssh.js';
+import { gitSshCommand, buildHostBlock, GITHUB_HOST_KEYS, pinnedKnownHostsPath, writeSshConfig, sshConfigPath } from '../src/services/ssh.js';
+import { isSafeHost } from '../src/utils/validation.js';
+import { resolveExecutable } from '../src/utils/exec.js';
+import { findSecrets } from '../src/services/git.js';
+import { spawnSync } from 'node:child_process';
 
 describe('validation', () => {
   it('accepts GitHub-style usernames only', () => {
@@ -99,3 +103,62 @@ describe('ssh helpers', () => {
   it('explains a host key mismatch as a possible interception', () => {
     assert.match(describeFailure('No ED25519 host key is known for github.com and you have requested strict checking.\r\nHost key verification failed.').message, /did not prove it is GitHub/);
   });});
+
+describe('hardening', () => {
+  it('rejects remote hosts that ssh could read as an option', () => {
+    for (const bad of ['-oProxyCommand=calc:owner/repo', 'ssh://-oProxyCommand=x/owner/repo', 'https://-x/owner/repo']) {
+      assert.equal(parseRemote(bad), null, bad);
+    }
+    assert.ok(isSafeHost('github.com-work'));
+    for (const bad of ['-x', '', 'a b', 'a;b', 'a$b']) assert.ok(!isSafeHost(bad), bad);
+  });
+
+  it('never runs a program from the current folder or a relative PATH entry', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitprofile-exec-'));
+    const name = process.platform === 'win32' ? 'evilprog.exe' : 'evilprog';
+    fs.writeFileSync(path.join(dir, name), 'x', { mode: 0o755 });
+    const savedPath = process.env.PATH;
+    const savedCwd = process.cwd();
+    try {
+      process.chdir(dir);
+      process.env.PATH = `.${path.delimiter}${savedPath}`;
+      assert.equal(resolveExecutable('evilprog'), 'evilprog', 'relative PATH entry must be ignored');
+      process.env.PATH = `${dir}${path.delimiter}${savedPath}`;
+      assert.equal(resolveExecutable('evilprog').toLowerCase(), path.join(dir, name).toLowerCase(), 'absolute PATH entry is used');
+    } finally {
+      process.chdir(savedCwd);
+      process.env.PATH = savedPath;
+    }
+  });
+
+  it('flags .env files and new token types, but not .env.example', () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'gitprofile-secrets-'));
+    const g = (...a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } });
+    g('init', '-q', '-b', 'main');
+    fs.writeFileSync(path.join(repo, '.env'), 'X=1\n');
+    fs.writeFileSync(path.join(repo, '.env.example'), 'X=\n');
+    fs.writeFileSync(path.join(repo, 'conf.js'), `const t = "npm_${'a'.repeat(36)}";\n`);
+    g('add', '.');
+    g('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'x');
+    const files = findSecrets('main', repo).map((s) => s.file);
+    assert.ok(files.includes('.env'), files.join(','));
+    assert.ok(files.includes('conf.js'), files.join(','));
+    assert.ok(!files.includes('.env.example'), files.join(','));
+  });
+
+  it('writes the ssh config atomically with no temp file left behind', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitprofile-sshcfg-'));
+    const saved = process.env.GITPROFILE_SSH_DIR;
+    process.env.GITPROFILE_SSH_DIR = dir;
+    try {
+      writeSshConfig('Host a\n');
+      const backup = writeSshConfig('Host b\n');
+      assert.equal(fs.readFileSync(sshConfigPath(), 'utf8'), 'Host b\n');
+      assert.equal(fs.readFileSync(backup, 'utf8'), 'Host a\n');
+      assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.tmp')), []);
+    } finally {
+      if (saved === undefined) delete process.env.GITPROFILE_SSH_DIR;
+      else process.env.GITPROFILE_SSH_DIR = saved;
+    }
+  });
+});

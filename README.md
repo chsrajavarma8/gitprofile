@@ -1,5 +1,7 @@
 # GitProfile
 
+**Website: https://gitprofile.rajavarma.site**
+
 Use several GitHub accounts on one computer, and push as any of them with one command:
 
 ```
@@ -20,7 +22,8 @@ Your keys stay on your computer. GitProfile never stores passwords or tokens.
 
 - **Checks it's really GitHub.** GitHub's official server keys are built in. If the server doesn't match, for example because someone on your network is intercepting the connection, GitProfile stops before sending anything.
 - **Never pushes as the wrong account.** Before each push it checks with GitHub which account the key belongs to.
-- **Blocks leaked secrets.** Before each push it scans the new commits for private keys and access tokens (GitHub, AWS, Slack), and for files named like keys, and stops if it finds any.
+- **Blocks leaked secrets.** Before each push it scans the new commits for private keys, `.env` files and access tokens (GitHub, AWS, Slack, npm, Google, Stripe, Anthropic, GitLab), and for files named like keys, and stops if it finds any.
+- **Can't be tricked by a repository.** `git` and `ssh` are always run from your system, never from the project folder, and remote addresses that could smuggle in ssh options are refused.
 - **Keys stay protected.** New keys get a passphrase unless you choose `--no-passphrase`. Key files are never uploaded, overwritten or deleted.
 - **Asks before changing your SSH settings,** and keeps a backup.
 
@@ -30,17 +33,17 @@ You need **Node.js 22.13 or newer**, **Git** and **OpenSSH** (built into Windows
 
 **Windows (Command Prompt)**
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://gitprofile.rajavarma.site/install.ps1 | iex"
 ```
 
 **Windows (PowerShell)**
 ```powershell
-irm https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.ps1 | iex
+irm https://gitprofile.rajavarma.site/install.ps1 | iex
 ```
 
 **macOS and Linux (Ubuntu, Debian, Fedora, Arch…)**
 ```bash
-curl -fsSL https://codeload.github.com/chsrajavarma8/gitprofile/tar.gz/main -o /tmp/gitprofile.tgz && npm install -g /tmp/gitprofile.tgz && rm /tmp/gitprofile.tgz
+curl -fsSL https://gitprofile.rajavarma.site/install.sh | sh
 ```
 
 Then open a **new** terminal and check: `gitprofile version`
@@ -174,7 +177,7 @@ eval "$(ssh-agent -s)" && ssh-add ~/.ssh/gitprofile_your-username_ed25519
 
 **Windows (PowerShell)**
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/install.ps1))) -Uninstall
+& ([scriptblock]::Create((irm https://gitprofile.rajavarma.site/install.ps1))) -Uninstall
 ```
 
 **macOS and Linux**
@@ -183,6 +186,10 @@ npm uninstall -g gitprofile
 ```
 
 Your SSH keys are never deleted.
+
+## Security
+
+Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 ## License
 

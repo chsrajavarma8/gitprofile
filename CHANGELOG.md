@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-10
+
+### Added
+
+- Website at https://gitprofile.rajavarma.site with one-line installers: `install.ps1` (Windows) and the new `install.sh` (macOS and Linux).
+- `SECURITY.md` with a private way to report vulnerabilities; Dependabot for npm and GitHub Actions.
+
+### Security
+
+- `git`, `ssh` and `ssh-keygen` are run from absolute paths found on `PATH`, never from the current folder or relative `PATH` entries. A cloned repository containing its own `git.exe` or `ssh.exe` can no longer get it run on Windows.
+- Remote host names must be plain host names; values such as `-oProxyCommand=...` that ssh could read as options are rejected.
+- `~/.ssh/config` is now written atomically (temporary file, then rename), so a crash can't leave it half-written.
+- The push check now also catches `.env` files (not `.env.example`) and npm, Google API, Stripe live, Anthropic and GitLab tokens.
+- A malformed `GITPROFILE_SSH_BIN` gives a clear error instead of a crash.
+- CI runs with read-only repository permissions.
+
 ## [1.0.0] - 2026-12-10
 
 First public release.

@@ -1,6 +1,6 @@
 {
   "name": "gitprofile",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Manage multiple GitHub accounts on one computer and push with the right identity and SSH key: gitprofile push <username>",
   "type": "module",
   "bin": {
@@ -13,7 +13,8 @@
     "src/",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "SECURITY.md"
   ],
   "scripts": {
     "start": "node bin/gitprofile.js",
@@ -38,7 +39,7 @@
   "bugs": {
     "url": "https://github.com/chsrajavarma8/gitprofile/issues"
   },
-  "homepage": "https://github.com/chsrajavarma8/gitprofile#readme",
+  "homepage": "https://gitprofile.rajavarma.site",
   "engines": {
     "node": "^22.13.0 || >=23.5.0"
   },

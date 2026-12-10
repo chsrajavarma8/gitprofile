@@ -1,5 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { GitProfileError } from '../utils/errors.js';
+import { resolveExecutable } from '../utils/exec.js';
+
+const gitBin = () => resolveExecutable('git');
 
 function notInstalled() {
   return new GitProfileError('Git is not installed or not on your PATH.', {
@@ -9,7 +12,7 @@ function notInstalled() {
 
 /** Run git synchronously and capture output. Never throws on a non-zero exit. */
 export function git(args, { cwd = process.cwd(), env } = {}) {
-  const result = spawnSync('git', args, {
+  const result = spawnSync(gitBin(), args, {
     cwd,
     env: env ? { ...process.env, ...env } : process.env,
     encoding: 'utf8',
@@ -33,7 +36,7 @@ function gitOrThrow(args, opts) {
  */
 export function gitStreaming(args, { cwd = process.cwd(), env } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', args, {
+    const child = spawn(gitBin(), args, {
       cwd,
       env: env ? { ...process.env, ...env } : process.env,
       stdio: ['inherit', 'pipe', 'pipe'],
@@ -165,7 +168,7 @@ export function recordPushToRemote(remote, branch, sha, cwd) {
 
 /** `git ls-remote` against a URL to prove it exists and is reachable. */
 export function lsRemote(url, { env, cwd } = {}) {
-  const r = spawnSync('git', ['ls-remote', '--heads', url], {
+  const r = spawnSync(gitBin(), ['ls-remote', '--heads', url], {
     cwd,
     env: { ...process.env, ...env },
     stdio: ['inherit', 'pipe', 'pipe'],
@@ -181,9 +184,13 @@ export function lsRemote(url, { env, cwd } = {}) {
 
 // Text that should never be pushed: private keys and common access tokens.
 const SECRET_RE =
-  '(-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})';
+  '(-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{36}|AIza[0-9A-Za-z_-]{35}|sk_live_[0-9A-Za-z]{24,}|sk-ant-[A-Za-z0-9_-]{20,}|glpat-[A-Za-z0-9_-]{20,})';
 // File names that are almost always private keys or key stores.
 const SECRET_NAME_RE = /(^|\/)(id_(rsa|dsa|ecdsa|ed25519)(_sk)?|[^/]*_(rsa|ed25519|ecdsa))$|\.(pem|ppk|p12|pfx|key|keystore|jks)$/i;
+
+// .env files (but not .env.example / .env.sample / .env.template).
+const ENV_FILE_RE = /(^|\/)\.env(\.[^/]+)?$/i;
+const ENV_EXAMPLE_RE = /\.(example|sample|template|dist)$/i;
 
 /**
  * Look through the commits on `branch` that no remote has yet for private
@@ -205,6 +212,7 @@ export function findSecrets(branch, cwd) {
   const paths = [...new Set(changed.stdout.split(/\r?\n/).filter(Boolean))];
   for (const p of paths) {
     if (SECRET_NAME_RE.test(p) && !p.endsWith('.pub')) add({ file: p, reason: 'file name looks like a private key' });
+    else if (ENV_FILE_RE.test(p) && !ENV_EXAMPLE_RE.test(p)) add({ file: p, reason: 'environment file, which usually holds passwords or tokens' });
   }
 
   const commits = git(['log', ref, '--not', '--remotes', '-n', '500', `-G${SECRET_RE}`, '--format=%h'], { cwd });
