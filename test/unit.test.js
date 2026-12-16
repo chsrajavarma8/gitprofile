@@ -146,6 +146,32 @@ describe('hardening', () => {
     assert.ok(!files.includes('.env.example'), files.join(','));
   });
 
+  it('scans the whole unpushed history and reports deleted secrets too', () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'gitprofile-history-'));
+    const g = (args, input) => spawnSync('git', args, { cwd: repo, input, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } });
+    g(['init', '-q', '-b', 'main']);
+    // Build a long history quickly: a token added and deleted in the oldest
+    // commits, 600 harmless commits, then a key that is still in a file.
+    const token = `npm_${'a'.repeat(36)}\n`;
+    const key = `${'-----BEGIN '}OPENSSH PRIVATE KEY-----\nAAAA\n`;
+    const blob = (text) => `data ${Buffer.byteLength(text)}\n${text}\n`;
+    const commitHead = (n) => `commit refs/heads/main\ncommitter t <t@example.com> ${1700000000 + n} +0000\n${blob(`c${n}`)}`;
+    let stream = `${commitHead(0)}M 644 inline old.txt\n${blob(token)}`;
+    stream += `${commitHead(1)}D old.txt\n`;
+    for (let n = 2; n < 602; n++) stream += `${commitHead(n)}M 644 inline filler.txt\n${blob(`line ${n}\n`)}`;
+    stream += `${commitHead(602)}M 644 inline tip.txt\n${blob(key)}`;
+    assert.equal(g(['fast-import', '--quiet'], stream).status, 0);
+
+    const found = findSecrets('main', repo);
+    const old = found.find((s) => s.file === 'old.txt');
+    const tip = found.find((s) => s.file === 'tip.txt');
+    assert.ok(old, `secret deleted 600 commits ago is reported: ${JSON.stringify(found)}`);
+    assert.match(old.reason, /still in the history/);
+    assert.ok(tip, `secret still in a file is reported: ${JSON.stringify(found)}`);
+    assert.match(tip.reason, /contains a private key/);
+    assert.ok(!found.some((s) => s.file === 'filler.txt'));
+  });
+
   it('writes the ssh config atomically with no temp file left behind', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitprofile-sshcfg-'));
     const saved = process.env.GITPROFILE_SSH_DIR;

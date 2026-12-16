@@ -11,11 +11,12 @@ function notInstalled() {
 }
 
 /** Run git synchronously and capture output. Never throws on a non-zero exit. */
-export function git(args, { cwd = process.cwd(), env } = {}) {
+export function git(args, { cwd = process.cwd(), env, maxBuffer } = {}) {
   const result = spawnSync(gitBin(), args, {
     cwd,
     env: env ? { ...process.env, ...env } : process.env,
     encoding: 'utf8',
+    ...(maxBuffer ? { maxBuffer } : {}),
   });
   if (result.error) {
     if (result.error.code === 'ENOENT') throw notInstalled();
@@ -192,6 +193,11 @@ const SECRET_NAME_RE = /(^|\/)(id_(rsa|dsa|ecdsa|ed25519)(_sk)?|[^/]*_(rsa|ed255
 const ENV_FILE_RE = /(^|\/)\.env(\.[^/]+)?$/i;
 const ENV_EXAMPLE_RE = /\.(example|sample|template|dist)$/i;
 
+// The secret scan reads the whole unpushed history, which can be large on a first push.
+const SCAN_MAX_BUFFER = 512 * 1024 * 1024;
+// Paths per `git grep` call, to stay under the Windows command-line length limit.
+const GREP_BATCH = 200;
+
 /**
  * Look through the commits on `branch` that no remote has yet for private
  * keys and access tokens. Returns [{ file, commit, reason }].
@@ -208,22 +214,69 @@ export function findSecrets(branch, cwd) {
     }
   };
 
-  const changed = git(['log', ref, '--not', '--remotes', '-n', '500', '--name-only', '--format='], { cwd });
+  // Every commit being pushed is checked: there is no cap, so the first push of
+  // a long history is scanned in full rather than only its newest commits.
+  const opts = { cwd, maxBuffer: SCAN_MAX_BUFFER };
+  const quiet = ['-c', 'core.quotePath=false'];
+
+  const changed = git([...quiet, 'log', ref, '--not', '--remotes', '--name-only', '--format='], opts);
   const paths = [...new Set(changed.stdout.split(/\r?\n/).filter(Boolean))];
   for (const p of paths) {
     if (SECRET_NAME_RE.test(p) && !p.endsWith('.pub')) add({ file: p, reason: 'file name looks like a private key' });
     else if (ENV_FILE_RE.test(p) && !ENV_EXAMPLE_RE.test(p)) add({ file: p, reason: 'environment file, which usually holds passwords or tokens' });
   }
 
-  const commits = git(['log', ref, '--not', '--remotes', '-n', '500', `-G${SECRET_RE}`, '--format=%h'], { cwd });
-  const hits = commits.stdout.split(/\r?\n/).filter(Boolean);
-  if (hits.length) {
-    const inTip = paths.length
-      ? git(['grep', '-I', '-l', '-E', SECRET_RE, ref, '--', ...paths.slice(0, 200)], { cwd }).stdout
-      : '';
-    const files = inTip.split(/\r?\n/).filter(Boolean).map((l) => l.slice(l.indexOf(':') + 1));
-    if (files.length) files.forEach((file) => add({ file, reason: 'contains a private key or access token' }));
-    else hits.forEach((commit) => add({ file: `commit ${commit}`, reason: 'added a private key or token that is still in the history' }));
+  // Which files had a secret *added* in the commits being pushed, and in which commit.
+  const added = secretsAddedInHistory(ref, quiet, opts);
+  if (added.size === 0) return findings;
+
+  // Of those files, which still hold a secret at the tip of the branch.
+  const files = [...added.keys()];
+  const inTip = new Set();
+  for (let i = 0; i < files.length; i += GREP_BATCH) {
+    const out = git([...quiet, 'grep', '-I', '-l', '-E', SECRET_RE, ref, '--', ...files.slice(i, i + GREP_BATCH)], opts).stdout;
+    for (const line of out.split(/\r?\n/).filter(Boolean)) inTip.add(line.slice(line.indexOf(':') + 1));
+  }
+
+  // Report both: secrets still in a file, and secrets that were later deleted
+  // but are still in the history being pushed.
+  for (const [file, commit] of added) {
+    if (inTip.has(file)) add({ file, commit, reason: 'contains a private key or access token' });
+    else add({ file, commit, reason: `a private key or token added in commit ${commit} is still in the history` });
   }
   return findings;
+}
+
+/**
+ * Read the lines added by the unpushed commits that touch a secret, and return
+ * Map<file, short commit hash> for each file that gained one (newest commit first).
+ * Commits that only *remove* a secret are not counted.
+ */
+function secretsAddedInHistory(ref, quiet, opts) {
+  const log = git(
+    [...quiet, 'log', ref, '--not', '--remotes', `-G${SECRET_RE}`, '-p', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--format=%x01%h'],
+    opts,
+  ).stdout;
+  const secret = new RegExp(SECRET_RE);
+  const found = new Map();
+  let commit = null;
+  let file = null;
+  let inHeader = false;
+  for (const line of log.split(/\r?\n/)) {
+    if (line.startsWith('\x01')) {
+      commit = line.slice(1);
+      file = null;
+    } else if (line.startsWith('diff --git ')) {
+      inHeader = true;
+      file = null;
+    } else if (inHeader && line.startsWith('+++ ')) {
+      const target = line.slice(4);
+      file = target === '/dev/null' ? null : target.replace(/^b\//, '');
+    } else if (line.startsWith('@@')) {
+      inHeader = false;
+    } else if (!inHeader && file && commit && line.startsWith('+') && secret.test(line)) {
+      if (!found.has(file)) found.set(file, commit);
+    }
+  }
+  return found;
 }
