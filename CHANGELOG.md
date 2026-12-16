@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- `install.sh` and `install.ps1` now install the latest published release by default instead of whatever is on `main`. Pin a version with `GITPROFILE_REF=v1.1.0` / `-Ref v1.1.0`, or opt in to unreleased code with `GITPROFILE_REF=main` / `-Ref main`. (#10)
+- `gitprofile push` sets the repository's commit identity only after the push succeeds. A push stopped by the secret scan, the account check or a git error no longer changes `user.name` / `user.email`. (#8)
+
+### Fixed
+
+- `gitprofile add --alias` checks the nickname before creating a key or saving the profile, so a rejected nickname leaves nothing behind. (#7)
+- The secret scan checks every commit being pushed instead of only the newest 500, and reports secrets that were added and later deleted alongside secrets still in files. (#9)
+
 ## [1.1.0] - 2026-12-10
 
 ### Added
