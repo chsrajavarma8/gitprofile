@@ -47,9 +47,6 @@ export async function pushCommand(usernameArg, branchArg, opts) {
 
   log.step(`Pushing ${style.bold(branch)} to ${style.bold(slug)} as ${style.user(profile.username)} ${style.dim(`(profile from ${source})`)}`);
 
-  // Future commits in this repository use the profile's identity.
-  git.setIdentity(profile, { scope: 'local' });
-
   const secrets = git.findSecrets(branch);
   if (secrets.length && !opts.allowSecrets) {
     const list = secrets.slice(0, 10).map((s) => `${s.file} (${s.reason})`).join('; ');
@@ -102,6 +99,11 @@ export async function pushCommand(usernameArg, branchArg, opts) {
     const f = describeFailure(result.output, ctx);
     throw new GitProfileError(`Push failed. ${f.message}`, { hint: f.hint });
   }
+
+  // Only now that the push worked: future commits in this repository use the
+  // profile's identity. A blocked or failed push leaves the repository as it was.
+  git.setIdentity(profile, { scope: 'local' });
+
   if (/Everything up-to-date/i.test(result.output)) {
     log.success(`Nothing new to push: ${slug} ${branch} is already up to date.`);
   } else {

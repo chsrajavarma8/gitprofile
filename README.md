@@ -11,8 +11,8 @@ gitprofile push your-username
 Each account you add gets its own SSH key, email and name. When you push, GitProfile:
 
 1. checks with GitHub that the key really belongs to that account (so you never push as the wrong person),
-2. sets the project's commit name and email to that account,
-3. pushes using only that account's key.
+2. pushes using only that account's key,
+3. once the push succeeds, sets the project's commit name and email to that account.
 
 Your keys stay on your computer. GitProfile never stores passwords or tokens.
 

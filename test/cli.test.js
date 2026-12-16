@@ -362,6 +362,8 @@ describe('gitprofile CLI', () => {
 
   it('refuses to push private keys and tokens', () => {
     const before = gitIn(work, ['rev-parse', 'HEAD']);
+    // A blocked push must not change who the repository commits as.
+    gitIn(work, ['config', 'user.email', 'unchanged@example.com']);
     const keyHeader = '-----BEGIN ' + 'OPENSSH PRIVATE KEY-----';
     const keyFooter = '-----END ' + 'OPENSSH PRIVATE KEY-----';
 
@@ -371,6 +373,7 @@ describe('gitprofile CLI', () => {
     let r = cli(['push', 'user2'], { cwd: work });
     assert.equal(r.code, 1);
     assert.match(r.out, /private key or token: leak\.txt/);
+    assert.equal(gitIn(work, ['config', 'user.email']), 'unchanged@example.com', 'identity is not changed by a blocked push');
 
     gitIn(work, ['rm', '-q', 'leak.txt']);
     gitIn(work, ['commit', '-q', '-m', 'remove it again']);
@@ -424,6 +427,7 @@ describe('gitprofile CLI', () => {
     r = cli(['push', 'user3'], { cwd: work });
     assert.equal(r.code, 1);
     assert.match(r.out, /logs in to GitHub as "user1", not "user3"/);
+    assert.notEqual(gitIn(work, ['config', 'user.email']), 'u3@example.com', 'identity is not changed by a failed push');
 
     r = cli(['verify', 'user3']);
     assert.equal(r.code, 1);
