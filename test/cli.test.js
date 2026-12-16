@@ -320,6 +320,22 @@ describe('gitprofile CLI', () => {
     assert.equal(r.code, 1);
     assert.match(r.out, /already a nickname for user2/);
 
+    // A rejected --alias must leave everything as it was: no profile, no key.
+    const addWith = (user, alias) =>
+      cli(['add', user, '--email', `${user}@example.com`, '--generate', '--no-passphrase', '--no-ssh-config', '--yes', '--alias', alias]);
+    for (const [user, alias, message] of [
+      ['bob', 'not valid!', /not a valid nickname/],
+      ['amy', 'user1', /already taken by user1/],
+      ['amy', 'Amy', /same as the username/],
+    ]) {
+      r = addWith(user, alias);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, message);
+      assert.doesNotMatch(r.out, /Profile .* added/);
+      assert.equal(profiles().profiles[user], undefined, `${user} must not be saved`);
+      assert.ok(!fs.existsSync(keyOf(user)), `no key is generated for ${user}`);
+    }
+
     r = cli(['alias', '--remove', 'work']);
     assert.equal(r.code, 0, r.out);
     r = cli(['push', 'work'], { cwd: work });

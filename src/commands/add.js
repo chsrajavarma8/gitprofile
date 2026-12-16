@@ -3,7 +3,15 @@ import path from 'node:path';
 import { addProfile, findProfile, findProfileByKey, addAlias } from '../services/profile.js';
 import * as ssh from '../services/ssh.js';
 import { GitProfileError } from '../utils/errors.js';
-import { assertUsername, assertEmail, assertDisplayName, isValidEmail, isValidDisplayName, expandHome } from '../utils/validation.js';
+import {
+  assertUsername,
+  assertEmail,
+  assertDisplayName,
+  isValidEmail,
+  isValidDisplayName,
+  isValidUsername,
+  expandHome,
+} from '../utils/validation.js';
 import { log, style, askInput, askSelect, askConfirm, isInteractive } from '../utils/terminal.js';
 import { configureHostAlias } from './shared.js';
 
@@ -22,10 +30,25 @@ export async function addCommand(username, opts) {
       { hint: `See your profiles with "gitprofile list". To start over, remove it first with "gitprofile remove ${existing.username}".` },
     );
   }
-  if (opts.alias && findProfile(opts.alias)) {
-    throw new GitProfileError(`The nickname "${opts.alias}" is already taken by ${findProfile(opts.alias).username}.`, {
-      hint: 'Choose a different nickname.',
-    });
+  // Check the nickname before generating a key or saving anything, so a bad
+  // --alias leaves everything as it was.
+  if (opts.alias !== undefined) {
+    if (!isValidUsername(opts.alias)) {
+      throw new GitProfileError(`"${opts.alias}" is not a valid nickname.`, {
+        hint: 'Use letters, numbers and single hyphens, for example: work, personal, school-1',
+      });
+    }
+    if (opts.alias.toLowerCase() === username.toLowerCase()) {
+      throw new GitProfileError(`The nickname "${opts.alias}" is the same as the username.`, {
+        hint: 'Choose a different nickname, or leave out --alias.',
+      });
+    }
+    const taken = findProfile(opts.alias);
+    if (taken) {
+      throw new GitProfileError(`The nickname "${opts.alias}" is already taken by ${taken.username}.`, {
+        hint: 'Choose a different nickname.',
+      });
+    }
   }
 
   const email = opts.email
@@ -62,7 +85,7 @@ export async function addCommand(username, opts) {
 
   const saved = addProfile(profile, { makeDefault: Boolean(opts.default) });
   log.success(`Profile ${style.user(saved.username)} added.`);
-  if (opts.alias) {
+  if (opts.alias !== undefined) {
     addAlias(saved.username, opts.alias);
     log.success(`Nickname ${style.tag(opts.alias)} added: you can run "gitprofile push ${opts.alias}".`);
   }
