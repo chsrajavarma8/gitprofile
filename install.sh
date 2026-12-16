@@ -5,20 +5,26 @@
 #
 # Checks for Node.js 22.13+, npm, Git and OpenSSH, downloads GitProfile from
 # GitHub and installs the `gitprofile` command with npm. Nothing else is
-# installed or changed. Pin a version with:  GITPROFILE_REF=v1.1.0 sh install.sh
+# installed or changed.
+#
+# By default the latest published release is installed, never unreleased code.
+# Pin a version with:            GITPROFILE_REF=v1.1.0 sh install.sh
+# Try the latest code on main:   GITPROFILE_REF=main sh install.sh
 set -eu
 
 REPO="chsrajavarma8/gitprofile"
-REF="${GITPROFILE_REF:-main}"
+REF="${GITPROFILE_REF:-}"
 
 ok()   { printf '\033[32m[ OK ]\033[0m %s\n' "$1"; }
 warn() { printf '\033[33m[WARN]\033[0m %s\n' "$1"; }
 fail() { printf '\033[31m[FAIL]\033[0m %s\n' "$1" >&2; [ -n "${2:-}" ] && printf '       %s\n' "$2" >&2; exit 1; }
 has()  { command -v "$1" >/dev/null 2>&1; }
 
-case "$REF" in
-  *[!A-Za-z0-9._/-]*|'') fail "Invalid GITPROFILE_REF: $REF" ;;
-esac
+if [ -n "$REF" ]; then
+  case "$REF" in
+    *[!A-Za-z0-9._/-]*) fail "Invalid GITPROFILE_REF: $REF" ;;
+  esac
+fi
 
 has node || fail "Node.js was not found." "Install Node.js 22.13 or newer from https://nodejs.org (or: brew install node / nvm install 22), then run this again."
 has npm  || fail "npm was not found." "npm comes with Node.js. Reinstall Node.js from https://nodejs.org."
@@ -38,6 +44,21 @@ else fail "Neither curl nor wget was found."; fi
 
 tmp="$(mktemp -d 2>/dev/null || mktemp -d -t gitprofile)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
+
+if [ -z "$REF" ]; then
+  printf '[ .. ] Finding the latest release ...\n'
+  api="https://api.github.com/repos/$REPO/releases/latest"
+  fetch "$api" "$tmp/release.json" || fail "Could not find the latest GitProfile release ($api)." \
+    "Check your internet connection. If no release has been published yet, pick a tag yourself (GITPROFILE_REF=v1.1.0 sh install.sh) or opt in to the latest code (GITPROFILE_REF=main sh install.sh)."
+  REF="$(node -e '
+    try {
+      const tag = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).tag_name;
+      if (typeof tag === "string" && /^[A-Za-z0-9._\/-]+$/.test(tag)) process.stdout.write(tag);
+    } catch {}
+  ' "$tmp/release.json")"
+  [ -n "$REF" ] || fail "Could not read the latest release tag from $api." \
+    "Pick a version yourself: GITPROFILE_REF=v1.1.0 sh install.sh"
+fi
 
 url="https://codeload.github.com/$REPO/tar.gz/$REF"
 printf '[ .. ] Downloading GitProfile (%s) ...\n' "$REF"

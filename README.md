@@ -46,6 +46,8 @@ curl -fsSL https://raw.githubusercontent.com/chsrajavarma8/gitprofile/main/insta
 
 Then open a **new** terminal and check: `gitprofile version`
 
+The installers install the latest published release. To pin a version use `GITPROFILE_REF=v1.1.0` (`install.sh`) or `-Ref v1.1.0` (`install.ps1`); to try unreleased code from `main`, use `GITPROFILE_REF=main` / `-Ref main`.
+
 <details>
 <summary>Need Node.js?</summary>
 

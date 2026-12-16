@@ -18,7 +18,8 @@
     Where GitProfile is installed from (-Source):
       local   : a downloaded or cloned copy of the project (-Path, default: this script's folder)
       npm     : the npm registry
-      github  : the GitHub repository (-Repo, optionally pinned with -Ref)
+      github  : the GitHub repository (-Repo): the latest published release,
+                or the tag or branch given with -Ref
       auto    : local when this script sits in the project folder, otherwise github (default)
 
     Nothing is installed besides GitProfile itself. Missing prerequisites are
@@ -33,7 +34,8 @@
     GitHub repository for -Source github, as owner/name.
 
 .PARAMETER Ref
-    Branch or tag to install with -Source github, for example v1.0.0. Default: main
+    Tag or branch to install with -Source github, for example v1.1.0.
+    Default: the latest published release. Use -Ref main to try unreleased code.
 
 .PARAMETER Version
     npm version or tag to install with -Source npm. Default: latest
@@ -257,9 +259,21 @@ $GitProfileInstallResult = & {
                 if ($Repo -notmatch '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$') {
                     Stop-Install "Invalid -Repo '$Repo'." 'Pass the repository as owner/name, for example: -Repo octocat/gitprofile'
                 }
-                $refName = 'main'
-                if ($Ref) { $refName = $Ref }
-                if ($refName -notmatch '^[A-Za-z0-9._/-]+$') { Stop-Install "Invalid -Ref '$Ref'." }
+                [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+                $refName = $Ref
+                if (-not $refName) {
+                    # Install the latest published release, never unreleased code on main.
+                    $api = "https://api.github.com/repos/$Repo/releases/latest"
+                    Write-Info 'Finding the latest release ...'
+                    try {
+                        $release = Invoke-RestMethod -Uri $api -UseBasicParsing -Headers @{ 'User-Agent' = 'gitprofile-installer' }
+                        $refName = [string]$release.tag_name
+                    } catch {
+                        Stop-Install "Could not find the latest GitProfile release ($api)." "Check your internet connection. If no release has been published yet, pick a tag yourself (-Ref v1.1.0) or opt in to the latest code (-Ref main). ($($_.Exception.Message))"
+                    }
+                    if (-not $refName) { Stop-Install "Could not read the latest release tag from $api." 'Pick a version yourself, for example: -Ref v1.1.0' }
+                }
+                if ($refName -notmatch '^[A-Za-z0-9._/-]+$') { Stop-Install "Invalid -Ref '$refName'." }
                 # Download GitHub's archive of the repository and install that file.
                 # (Newer npm versions refuse "github:owner/repo" installs, and this
                 # way Git is not needed for installing.)
@@ -269,11 +283,10 @@ $GitProfileInstallResult = & {
                 New-Item -ItemType Directory -Path $tmp | Out-Null
                 try {
                     $tgz = Join-Path $tmp 'gitprofile.tgz'
-                    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
                     try {
                         Invoke-WebRequest -Uri $url -OutFile $tgz -UseBasicParsing
                     } catch {
-                        Stop-Install "Could not download $url" "Check your internet connection, and that the repository and branch exist. ($($_.Exception.Message))"
+                        Stop-Install "Could not download $url" "Check your internet connection, and that the repository and tag or branch exist. ($($_.Exception.Message))"
                     }
                     Write-Info 'Installing ...'
                     Invoke-Npm (@('install', '-g') + (Get-PrefixArgs) + @($tgz))
